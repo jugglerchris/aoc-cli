@@ -361,62 +361,9 @@ impl AocClient {
             .as_str()
             .to_string();
 
-        // Remove elements that won't render well in the terminal
-        let cleaned_up = Regex::new(concat!(
-            // Remove 2015 "calendar-bkg"
-            r#"(<div class="calendar-bkg">[[:space:]]*"#,
-            r#"(<div>[^<]*</div>[[:space:]]*)*</div>)"#,
-            // Remove 2017 "naughty/nice" animation
-            r#"|(<div class="calendar-printer">(?s:.)*"#,
-            r#"\|O\|</span></div>[[:space:]]*)"#,
-            // Remove 2018 "space mug"
-            r#"|(<pre id="spacemug"[^>]*>[^<]*</pre>)"#,
-            // Remove 2019 shadows
-            r#"|(<span style="color[^>]*position:absolute"#,
-            r#"[^>]*>\.</span>)"#,
-            // Remove 2019 "sunbeam"
-            r#"|(<span class="sunbeam"[^>]*>"#,
-            r#"<span style="animation-delay[^>]*>\*</span></span>)"#,
-        ))
-        .unwrap()
-        .replace_all(&main, "")
-        .to_string();
-
-        let class_regex =
-            Regex::new(r#"<a [^>]*class="(?P<class>[^"]*)""#).unwrap();
-        let star_regex = Regex::new(concat!(
-            r#"(?P<stars><span class="calendar-mark-complete">\*</span>"#,
-            r#"<span class="calendar-mark-verycomplete">\*</span>)"#,
-        ))
-        .unwrap();
-
         let all_stars = main.contains("calendar calendar-perfect");
 
-        // Remove stars that have not been collected
-        let calendar = cleaned_up
-            .lines()
-            .map(|line| {
-                let class = class_regex
-                    .captures(line)
-                    .and_then(|c| c.name("class"))
-                    .map(|c| c.as_str())
-                    .unwrap_or("");
-
-                let stars =
-                    if class.contains("calendar-verycomplete") || all_stars {
-                        "**"
-                    } else if class.contains("calendar-complete") {
-                        "*"
-                    } else {
-                        ""
-                    };
-
-                star_regex.replace(line, stars)
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-
-        Ok(calendar)
+        Ok(main)
     }
 
     fn colour_map(anns: &[RichAnnotation], s: &str) -> String {
@@ -432,13 +379,32 @@ impl AocClient {
     }
 
     pub fn show_calendar(&self) -> AocResult<()> {
-        const AOC_CALENDAR_CSS_WORKAROUND: &'static str = "
-                    .calendar > * > span > span { display: none; }";
+        const AOC_CALENDAR_CSS_WORKAROUNDS: &[(PuzzleYear, &str)] = &[
+            (2019, ".calendar > * > span > span { display: none; }"),
+            (2020, r#".calendar-color-r::before { content: "" !important; }"#),
+            (2023, r#"
+               .islefall,.sandfall,.lavafall,.snowfall,.gearfall { display: none !important; }
+               "#),
+            (2024, r#"
+               .calendar-3-snowfall { display: none !important; }
+               .calendar-color-0r::before { content: "" !important; }
+               .calendar-color-9p::after { content: "" !important; }
+               .calendar-color-9c > span { display: none !important; }
+               .calendar-9-path { display: none !important; }
+               .calendar-4-launcher { display: none !important; }
+               "#),
+            (2025, r#".calendar-conveyor { display: none; }"#),
+            (2026, r#"#train { display: none; }"#),
+                    
+        ];
         let calendar_html = self.get_calendar_html()?;
-        let workaround_css = if self.year != 2017 {
-            AOC_CALENDAR_CSS_WORKAROUND
-        } else {
-            ""
+        debug!("{}", calendar_html);
+        let mut workaround_css = "";
+        for (y, css) in AOC_CALENDAR_CSS_WORKAROUNDS {
+            if self.year == *y {
+                workaround_css = css;
+                break;
+            }
         };
         let calendar_text = if self.show_calendar_colour {
             html2text::config::rich()
