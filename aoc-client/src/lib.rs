@@ -435,12 +435,17 @@ impl AocClient {
         const AOC_CALENDAR_CSS_WORKAROUND: &'static str = "
                     .calendar > * > span > span { display: none; }";
         let calendar_html = self.get_calendar_html()?;
+        let workaround_css = if self.year != 2017 {
+            AOC_CALENDAR_CSS_WORKAROUND
+        } else {
+            ""
+        };
         let calendar_text = if self.show_calendar_colour {
             html2text::config::rich()
                 // The 2023 calendar has some lava animation using.
                 // position:absolute spans.  Hide them here.
                 .use_doc_css()
-                .add_css(AOC_CALENDAR_CSS_WORKAROUND).expect("Invalid CSS")
+                .add_css(workaround_css).expect("Invalid CSS")
                 .coloured(
                     calendar_html.as_bytes(),
                     self.output_width,
@@ -449,7 +454,7 @@ impl AocClient {
                 .map_err(AocError::HtmlError)?
         } else {
             html2text::config::with_decorator(TrivialDecorator::new())
-                .add_css(AOC_CALENDAR_CSS_WORKAROUND).expect("Invalid CSS")
+                .add_css(workaround_css).expect("Invalid CSS")
                 .string_from_read(
                     calendar_html.as_bytes(),
                     self.output_width
